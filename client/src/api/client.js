@@ -21,6 +21,16 @@ export class ApiError extends Error {
   }
 }
 
+// The free Render instance sleeps when idle; while it wakes, the proxy fails or answers 502/503/504.
+export const SERVER_WAKING_MESSAGE =
+  'The server is waking up. This can take up to a minute on the free plan. Please try again shortly.';
+const WAKING_STATUSES = new Set([502, 503, 504]);
+
+/** Fire-and-forget request so a sleeping server starts waking while the user is still typing. */
+export function wakeServer() {
+  fetch(new URL(`${BASE_URL}/api/health`, window.location.origin)).catch(() => {});
+}
+
 let onUnauthorized = () => {};
 export const setUnauthorizedHandler = (fn) => {
   onUnauthorized = fn;
@@ -43,9 +53,10 @@ export async function request(path, { method = 'GET', body, query } = {}) {
   try {
     res = await fetch(url, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
   } catch {
-    throw new ApiError(0, 'Cannot reach the server. Check that the API is running.');
+    throw new ApiError(0, SERVER_WAKING_MESSAGE);
   }
 
+  if (WAKING_STATUSES.has(res.status)) throw new ApiError(res.status, SERVER_WAKING_MESSAGE);
   if (res.status === 204) return null;
   const data = await res.json().catch(() => null);
 

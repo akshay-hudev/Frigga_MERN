@@ -3,6 +3,7 @@ import { CATEGORIES } from '../utils/categories.js';
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
+// Query strings only: values arrive as text, so coercion is safe here.
 const validDate = z.coerce
   .date({ error: 'Enter a valid date' })
   .refine((d) => !Number.isNaN(d.getTime()), 'Enter a valid date');
@@ -14,15 +15,35 @@ export const objectIdParam = z.object({
   id: z.string().regex(/^[a-f\d]{24}$/i, 'Invalid expense id'),
 });
 
+const MIN_EXPENSE_DATE = new Date(Date.UTC(2000, 0, 1));
+
+/**
+ * A JSON number or a numeric string such as "12.5". Booleans, arrays and null are rejected
+ * rather than coerced (z.coerce would turn true into 1 and [5] into 5).
+ */
+const amountValue = z
+  .union([z.number(), z.string().trim().regex(/^-?\d+(\.\d+)?$/).transform(Number)], {
+    error: 'Amount must be a number',
+  })
+  .pipe(z.number().positive('Amount must be greater than 0').max(10_000_000, 'Amount is too large'));
+
+/**
+ * A YYYY-MM-DD or ISO datetime string. null and numbers are rejected rather than coerced
+ * (z.coerce would turn both into 1970-01-01).
+ */
+const expenseDate = z
+  .union([z.iso.date(), z.iso.datetime({ offset: true })], { error: 'Enter a valid date' })
+  .transform((s) => new Date(s))
+  .refine((d) => !Number.isNaN(d.getTime()), { message: 'Enter a valid date', abort: true })
+  .refine((d) => d >= MIN_EXPENSE_DATE, 'Date cannot be before 2000-01-01')
+  // One day of slack so users in timezones ahead of the server are not rejected.
+  .refine((d) => d.getTime() <= Date.now() + ONE_DAY_MS, 'Date cannot be in the future');
+
 const expenseFields = {
   title: z.string().trim().min(1, 'Title is required').max(100, 'Title must be at most 100 characters'),
-  amount: z.coerce
-    .number({ error: 'Amount must be a number' })
-    .positive('Amount must be greater than 0')
-    .max(10_000_000, 'Amount is too large'),
+  amount: amountValue,
   category: z.enum(CATEGORIES, { error: `Category must be one of: ${CATEGORIES.join(', ')}` }),
-  // One day of slack so users in timezones ahead of the server are not rejected.
-  date: validDate.refine((d) => d.getTime() <= Date.now() + ONE_DAY_MS, 'Date cannot be in the future'),
+  date: expenseDate,
   note: z.string().trim().max(500, 'Note must be at most 500 characters'),
 };
 

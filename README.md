@@ -24,13 +24,16 @@ SpendWise helps people see where their money goes each month. You log expenses, 
 | **Month at a glance** | A headline sentence with what is left of the budget and the daily allowance for the remaining days, plus a pace meter: budget used (bar) against time gone (marker). It turns amber when spending runs ahead of the calendar and red when the budget is exceeded. Past months get their own summary ("November ended ₹12,625.75 under budget"). |
 | **Expenses** | Add, edit and delete expenses: title, amount, category, date and an optional note. Deleting asks for confirmation. |
 | **Ledger** | Expenses grouped by day with day totals, newest first, 20 at a time with "Show more". |
-| **Find** | Search by title and filter by category chips; the label always describes the rows on screen ("2 matching in December"). |
+| **Find** | Search by title and filter by category; the label always describes the rows on screen ("2 matching in December"). |
 | **Months** | Step back through previous months; months in the future are not offered. |
-| **Where it went** | Spending per category for the month, largest first. |
+| **Where it went** | A donut chart of spending per category, with each category's share and total, largest first. |
+| **Daily spending** | A bar chart of each day's total for the month, with a dashed line at the budget-per-day and a readout of the hovered (or busiest) day. |
+| **Stat cards** | Spent, left (or over budget), daily allowance and number of expenses for the month. |
 | **Budget** | Set or change the monthly budget inline. |
 | **Validation** | Forms are checked in the browser for instant feedback and checked again on the server. Server errors appear next to the field they belong to. |
 | **Error handling** | Every API error comes back as JSON in the same shape, with the right HTTP status (400, 401, 404, 409, 500). |
-| **Responsive** | Works from a 390 px phone screen up. |
+| **Look and layout** | Dark theme with a sidebar for jumping between sections, and a sign-in page that previews the dashboard. A "Fill in the demo account" button on the login page. |
+| **Responsive** | Works from a 390 px phone screen up; the sidebar becomes a top bar on small screens. |
 
 ### Main user workflows
 1. **Register → land on the dashboard.** Invalid input is rejected with a message under each field.
@@ -137,7 +140,7 @@ All routes are under `/api`. Routes marked 🔒 need the header `Authorization: 
 | GET 🔒 | `/expenses/:id` | One expense |
 | PATCH 🔒 | `/expenses/:id` | Any subset of the fields |
 | DELETE 🔒 | `/expenses/:id` | 204 No Content |
-| GET 🔒 | `/expenses/summary?month=YYYY-MM` | Total, count, budget, remaining, breakdown by category |
+| GET 🔒 | `/expenses/summary?month=YYYY-MM` | Total, count, budget, remaining, breakdown by category and daily totals |
 
 ---
 
@@ -223,7 +226,7 @@ npm --prefix client test # 37 UI tests
 - **PATCH:** `user`/`_id` in the body are ignored, junk values (`null`/`0` dates, boolean/array/null amounts) are rejected without touching the stored expense, field rules apply on update, malformed id → 400, missing id → 404.
 - **User isolation:** user B can't read, edit, delete or list user A's expense.
 - Filtering by month, category, date range (inclusive `to`) and search text, plus pagination and sort order.
-- Monthly summary totals, the category breakdown and the over-budget calculation.
+- Monthly summary totals, the category breakdown, the daily totals and the over-budget calculation.
 - Demo seeding, and the server refusing to start with no database configured.
 
 **UI tests (Vitest + React Testing Library):**

@@ -7,6 +7,9 @@ const validDate = z.coerce
   .date({ error: 'Enter a valid date' })
   .refine((d) => !Number.isNaN(d.getTime()), 'Enter a valid date');
 
+/** A calendar month such as 2026-12. */
+const monthString = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Month must be in YYYY-MM format');
+
 export const objectIdParam = z.object({
   id: z.string().regex(/^[a-f\d]{24}$/i, 'Invalid expense id'),
 });
@@ -37,17 +40,16 @@ export const updateExpenseSchema = z
 export const listExpensesQuery = z
   .object({
     category: z.enum(CATEGORIES).optional(),
+    month: monthString.optional(),
     from: validDate.optional(),
     to: validDate.optional(),
     search: z.string().trim().max(100).optional(),
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(20),
   })
-  .refine((q) => !q.from || !q.to || q.from <= q.to, { message: '"from" must be on or before "to"', path: ['from'] });
+  .refine((q) => !q.from || !q.to || q.from <= q.to, { message: '"from" must be on or before "to"', path: ['from'] })
+  .refine((q) => !q.month || (!q.from && !q.to), { message: 'Use either "month" or "from"/"to", not both', path: ['month'] });
 
 export const summaryQuery = z.object({
-  month: z
-    .string()
-    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Month must be in YYYY-MM format')
-    .optional(),
+  month: monthString.optional(),
 });

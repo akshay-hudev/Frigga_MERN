@@ -14,22 +14,32 @@ function nextDay(date) {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + 1));
 }
 
+/** Date window for the list: a whole month (same window as the summary) or a from/to range. */
+function dateFilter({ month, from, to }) {
+  if (month) {
+    const { start, end } = monthRange(month);
+    return { $gte: start, $lt: end };
+  }
+  if (!from && !to) return null;
+  const range = {};
+  if (from) range.$gte = from;
+  if (to) range.$lt = nextDay(to);
+  return range;
+}
+
 function currentMonth() {
   const now = new Date();
   return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
 export async function listExpenses(req, res) {
-  const { category, from, to, search, page, limit } = req.validated.query;
+  const { category, month, from, to, search, page, limit } = req.validated.query;
 
   // Always scoped to the logged-in user: one user can never read another's data.
   const filter = { user: req.user._id };
   if (category) filter.category = category;
-  if (from || to) {
-    filter.date = {};
-    if (from) filter.date.$gte = from;
-    if (to) filter.date.$lt = nextDay(to);
-  }
+  const date = dateFilter({ month, from, to });
+  if (date) filter.date = date;
   if (search) filter.title = { $regex: escapeRegex(search), $options: 'i' };
 
   const [items, total] = await Promise.all([

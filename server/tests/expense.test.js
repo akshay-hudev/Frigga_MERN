@@ -136,6 +136,20 @@ describe('listing, filtering and summary', () => {
     expect(res.body.items.map((e) => e.title).sort()).toEqual(['Electricity', 'Late snack']);
   });
 
+  it('lists one month using the same window as the summary', async () => {
+    const list = await request(app).get('/api/expenses?month=2026-12').set(auth(token));
+    expect(list.status).toBe(200);
+    expect(list.body.items.map((e) => e.title)).toEqual(['Electricity', 'Dinner (out)', 'Groceries']);
+    const summary = await request(app).get('/api/expenses/summary?month=2026-12').set(auth(token));
+    expect(summary.body.count).toBe(list.body.total);
+  });
+
+  it('rejects mixing a month with a date range', async () => {
+    const res = await request(app).get('/api/expenses?month=2026-12&from=2026-12-01').set(auth(token));
+    expect(res.status).toBe(400);
+    expect(res.body.error.details.map((d) => d.field)).toContain('month');
+  });
+
   it('summarises a month by category and compares it with the budget', async () => {
     await request(app).patch('/api/auth/me/budget').set(auth(token)).send({ monthlyBudget: 3000 });
     const res = await request(app).get('/api/expenses/summary?month=2026-12').set(auth(token));

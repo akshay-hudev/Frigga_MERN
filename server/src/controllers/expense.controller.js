@@ -81,11 +81,21 @@ export async function getSummary(req, res) {
   const month = req.validated.query.month || currentMonth();
   const { start, end } = monthRange(month);
 
-  const byCategory = await Expense.aggregate([
-    { $match: { user: req.user._id, date: { $gte: start, $lt: end } } },
-    { $group: { _id: '$category', total: { $sum: '$amount' }, count: { $sum: 1 } } },
-    { $sort: { total: -1 } },
-    { $project: { _id: 0, category: '$_id', total: { $round: ['$total', 2] }, count: 1 } },
+  const match = { $match: { user: req.user._id, date: { $gte: start, $lt: end } } };
+  const [byCategory, byDay] = await Promise.all([
+    Expense.aggregate([
+      match,
+      { $group: { _id: '$category', total: { $sum: '$amount' }, count: { $sum: 1 } } },
+      { $sort: { total: -1 } },
+      { $project: { _id: 0, category: '$_id', total: { $round: ['$total', 2] }, count: 1 } },
+    ]),
+    // Daily totals for the spending chart; dates are stored as UTC calendar days.
+    Expense.aggregate([
+      match,
+      { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$date', timezone: 'UTC' } }, total: { $sum: '$amount' } } },
+      { $sort: { _id: 1 } },
+      { $project: { _id: 0, date: '$_id', total: { $round: ['$total', 2] } } },
+    ]),
   ]);
 
   const total = Math.round(byCategory.reduce((sum, c) => sum + c.total, 0) * 100) / 100;
@@ -99,5 +109,6 @@ export async function getSummary(req, res) {
     remaining: budget ? Math.round((budget - total) * 100) / 100 : null,
     overBudget: budget > 0 && total > budget,
     byCategory,
+    byDay,
   });
 }

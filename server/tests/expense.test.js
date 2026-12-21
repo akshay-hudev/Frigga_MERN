@@ -246,6 +246,9 @@ describe('listing, filtering and summary', () => {
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ month: '2026-12', total: 3350.25, count: 3, budget: 3000, remaining: -350.25, overBudget: true });
     expect(res.body.byCategory[0]).toEqual({ category: 'Food', total: 1850.25, count: 2 });
+    // Daily totals, oldest first, add up to the month's total.
+    expect(res.body.byDay.map((d) => d.date)).toEqual([...res.body.byDay.map((d) => d.date)].sort());
+    expect(res.body.byDay.reduce((sum, d) => sum + d.total, 0)).toBeCloseTo(3350.25, 2);
   });
 
   it('validates the month format', async () => {

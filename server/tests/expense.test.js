@@ -129,6 +129,13 @@ describe('listing, filtering and summary', () => {
     expect(res.status).toBe(400);
   });
 
+  it('includes expenses from any time of day on the "to" date', async () => {
+    const late = { title: 'Late snack', amount: 90, category: 'Food', date: '2026-12-12T18:30:00.000Z' };
+    await request(app).post('/api/expenses').set(auth(token)).send(late);
+    const res = await request(app).get('/api/expenses?from=2026-12-12&to=2026-12-12').set(auth(token));
+    expect(res.body.items.map((e) => e.title).sort()).toEqual(['Electricity', 'Late snack']);
+  });
+
   it('summarises a month by category and compares it with the budget', async () => {
     await request(app).patch('/api/auth/me/budget').set(auth(token)).send({ monthlyBudget: 3000 });
     const res = await request(app).get('/api/expenses/summary?month=2026-12').set(auth(token));

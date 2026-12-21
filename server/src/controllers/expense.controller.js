@@ -9,6 +9,11 @@ function monthRange(month) {
   return { start: new Date(Date.UTC(year, m - 1, 1)), end: new Date(Date.UTC(year, m, 1)) };
 }
 
+/** Start of the UTC day after `date`, so a "to" date includes that whole day. */
+function nextDay(date) {
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + 1));
+}
+
 function currentMonth() {
   const now = new Date();
   return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
@@ -23,7 +28,7 @@ export async function listExpenses(req, res) {
   if (from || to) {
     filter.date = {};
     if (from) filter.date.$gte = from;
-    if (to) filter.date.$lte = to;
+    if (to) filter.date.$lt = nextDay(to);
   }
   if (search) filter.title = { $regex: escapeRegex(search), $options: 'i' };
 

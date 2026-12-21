@@ -51,12 +51,12 @@ export default function SummaryPanel({ summary, month, onMonthChange, onBudgetSa
               <button className="btn btn-ghost btn-sm" type="button" onClick={() => setEditing(false)}>Cancel</button>
             </form>
           ) : (
-            <strong className="big">
-              {summary.budget ? formatCurrency(summary.budget) : 'Not set'}{' '}
-              <button type="button" className="btn btn-link small" onClick={startEdit}>
+            <span className="budget-value">
+              <strong className="big">{summary.budget ? formatCurrency(summary.budget) : 'Not set'}</strong>
+              <button type="button" className="btn btn-link btn-xs" onClick={startEdit}>
                 {summary.budget ? 'Change' : 'Set budget'}
               </button>
-            </strong>
+            </span>
           )}
           {error && <small className="error-text" role="alert">{error}</small>}
           {summary.remaining !== null && !editing && (

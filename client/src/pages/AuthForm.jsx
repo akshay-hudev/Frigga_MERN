@@ -1,12 +1,32 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import AuthAside from '../components/AuthAside.jsx';
 import FormField from '../components/FormField.jsx';
 import Alert from '../components/Alert.jsx';
 import { ApiError } from '../api/client.js';
 
+const COPY = {
+  login: {
+    title: 'Log in',
+    subtitle: 'See what’s left this month.',
+    submit: 'Log in',
+    busy: 'Logging in…',
+    switchText: 'New to SpendWise?',
+    switchLink: { to: '/register', label: 'Create an account' },
+  },
+  register: {
+    title: 'Create your account',
+    subtitle: 'Set a monthly budget and log what you spend.',
+    submit: 'Create account',
+    busy: 'Creating your account…',
+    switchText: 'Already have an account?',
+    switchLink: { to: '/login', label: 'Log in' },
+  },
+};
+
 /** Shared layout and submit logic for the login and register pages. */
 export default function AuthForm({ mode, fields, validate, onSubmit }) {
-  const isLogin = mode === 'login';
+  const copy = COPY[mode];
   const [values, setValues] = useState(Object.fromEntries(fields.map((f) => [f.name, ''])));
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
@@ -38,38 +58,44 @@ export default function AuthForm({ mode, fields, validate, onSubmit }) {
   };
 
   return (
-    <div className="auth-page">
-      <form className="card auth-card" onSubmit={submit} noValidate>
-        <h1>{isLogin ? 'Welcome back' : 'Create your account'}</h1>
-        <p className="muted">{isLogin ? 'Log in to see your spending.' : 'Track expenses and stay within budget.'}</p>
-        <Alert onClose={() => setFormError('')}>{formError}</Alert>
+    <div className="auth">
+      <AuthAside />
+      <main className="auth-main">
+        <form className="auth-form" onSubmit={submit} noValidate aria-labelledby="auth-title">
+          <h1 id="auth-title" className="auth-title">
+            {copy.title}
+          </h1>
+          <p className="auth-sub">{copy.subtitle}</p>
+          <Alert onClose={() => setFormError('')}>{formError}</Alert>
 
-        {fields.map((f) => (
-          <FormField key={f.name} label={f.label} name={f.name} error={errors[f.name]} hint={f.hint}>
-            <input
-              id={f.name}
-              name={f.name}
-              type={f.type || 'text'}
-              autoComplete={f.autoComplete}
-              value={values[f.name]}
-              onChange={change}
-              aria-invalid={Boolean(errors[f.name])}
-              aria-describedby={errors[f.name] ? `${f.name}-error` : undefined}
-            />
-          </FormField>
-        ))}
+          {fields.map((f) => {
+            const describedBy = errors[f.name] ? `${f.name}-error` : f.hint ? `${f.name}-hint` : undefined;
+            return (
+              <FormField key={f.name} label={f.label} name={f.name} error={errors[f.name]} hint={f.hint}>
+                <input
+                  className="control"
+                  id={f.name}
+                  name={f.name}
+                  type={f.type || 'text'}
+                  autoComplete={f.autoComplete}
+                  placeholder={f.placeholder}
+                  value={values[f.name]}
+                  onChange={change}
+                  aria-invalid={Boolean(errors[f.name])}
+                  aria-describedby={describedBy}
+                />
+              </FormField>
+            );
+          })}
 
-        <button type="submit" className="btn btn-primary btn-block" disabled={submitting}>
-          {submitting ? 'Please wait…' : isLogin ? 'Log in' : 'Create account'}
-        </button>
-        <p className="center small">
-          {isLogin ? (
-            <>New here? <Link to="/register">Create an account</Link></>
-          ) : (
-            <>Already have an account? <Link to="/login">Log in</Link></>
-          )}
-        </p>
-      </form>
+          <button type="submit" className="btn btn-primary btn-block" disabled={submitting}>
+            {submitting ? copy.busy : copy.submit}
+          </button>
+          <p className="auth-switch">
+            {copy.switchText} <Link to={copy.switchLink.to}>{copy.switchLink.label}</Link>
+          </p>
+        </form>
+      </main>
     </div>
   );
 }

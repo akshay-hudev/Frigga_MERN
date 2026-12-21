@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { validateLogin } from '../utils/validation.js';
 
 const fields = [
-  { name: 'email', label: 'Email', type: 'email', autoComplete: 'email' },
+  { name: 'email', label: 'Email', type: 'email', autoComplete: 'email', placeholder: 'you@example.com' },
   { name: 'password', label: 'Password', type: 'password', autoComplete: 'current-password' },
 ];
 

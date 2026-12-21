@@ -19,7 +19,10 @@ export function AuthProvider({ children }) {
     api
       .me()
       .then(({ user: me }) => setUser(me))
-      .catch(() => logout())
+      // Only a rejected token ends the session; a sleeping or unreachable server keeps it so a reload can retry.
+      .catch((err) => {
+        if (err?.status === 401) logout();
+      })
       .finally(() => setLoading(false));
   }, [logout]);
 

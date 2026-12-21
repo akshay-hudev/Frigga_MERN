@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
-import AppHeader from '../components/AppHeader.jsx';
+import Sidebar from '../components/Sidebar.jsx';
+import StatCards from '../components/StatCards.jsx';
+import SpendingChart from '../components/SpendingChart.jsx';
 import MonthSwitcher from '../components/MonthSwitcher.jsx';
 import BudgetHeadline from '../components/BudgetHeadline.jsx';
 import ExpenseForm from '../components/ExpenseForm.jsx';
@@ -12,6 +14,10 @@ import { useDebounce } from '../utils/useDebounce.js';
 import { monthLabel, todayInput } from '../utils/format.js';
 
 const PAGE_SIZE = 20;
+const greeting = () => {
+  const h = new Date().getHours();
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+};
 const MAX_ITEMS = 100; // the API's largest page
 const emptyFilters = { search: '', category: '' };
 
@@ -34,7 +40,7 @@ function useLatest() {
 }
 
 export default function Dashboard() {
-  const { setUser } = useAuth();
+  const { user, setUser } = useAuth();
   const today = todayInput();
   const thisMonth = today.slice(0, 7);
 
@@ -150,54 +156,73 @@ export default function Dashboard() {
     flash(amount ? 'Budget saved' : 'Budget turned off');
   };
 
+  const focusForm = () => {
+    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    amountRef.current?.focus({ preventScroll: true });
+  };
+
   return (
-    <>
-      <AppHeader>
-        <MonthSwitcher month={month} latest={thisMonth} onChange={changeMonth} />
-      </AppHeader>
-
-      <main className="page">
-        <Alert onClose={() => setError('')}>{error}</Alert>
-
-        <BudgetHeadline key={month} summary={summary} month={month} today={today} onBudgetSave={handleBudgetSave} />
-
-        <div className="dashboard-grid">
-          <div className="area-form" ref={formRef}>
-            <ExpenseForm
-              categories={categories}
-              expense={editing}
-              onSubmit={handleSubmit}
-              onCancel={() => setEditing(null)}
-              amountRef={amountRef}
-            />
+    <div className="shell">
+      <Sidebar />
+      <div className="shell-main">
+        <header className="topbar">
+          <div>
+            <p className="topbar-greeting">{greeting()}, {user?.name?.split(' ')[0]}</p>
+            <p className="topbar-sub">Here is how {monthLabel(month)} is going.</p>
           </div>
-
-          <div className="area-ledger">
-            <ExpenseLedger
-              data={list}
-              loading={loading}
-              month={month}
-              categories={categories}
-              filters={filters}
-              onFiltersChange={changeFilters}
-              onEdit={setEditing}
-              onDelete={handleDelete}
-              onShowMore={() => setShown((n) => Math.min(n + PAGE_SIZE, MAX_ITEMS))}
-              pageSize={PAGE_SIZE}
-              maxItems={MAX_ITEMS}
-              editingId={editing?.id}
-            />
+          <div className="topbar-actions">
+            <MonthSwitcher month={month} latest={thisMonth} onChange={changeMonth} />
+            <button type="button" className="btn btn-primary" onClick={focusForm}>
+              + New expense
+            </button>
           </div>
+        </header>
 
-          <div className="area-breakdown">
+        <main className="page">
+          <Alert onClose={() => setError('')}>{error}</Alert>
+
+          <section id="overview" className="overview">
+            <BudgetHeadline key={month} summary={summary} month={month} today={today} onBudgetSave={handleBudgetSave} />
             <CategoryBreakdown summary={summary} month={month} />
+          </section>
+
+          <StatCards summary={summary} month={month} today={today} />
+
+          <SpendingChart summary={summary} month={month} today={today} />
+
+          <div className="dashboard-grid">
+            <div className="area-ledger" id="expenses">
+              <ExpenseLedger
+                data={list}
+                loading={loading}
+                month={month}
+                categories={categories}
+                filters={filters}
+                onFiltersChange={changeFilters}
+                onEdit={setEditing}
+                onDelete={handleDelete}
+                onShowMore={() => setShown((n) => Math.min(n + PAGE_SIZE, MAX_ITEMS))}
+                pageSize={PAGE_SIZE}
+                maxItems={MAX_ITEMS}
+                editingId={editing?.id}
+              />
+            </div>
+            <div className="area-form" id="add-expense" ref={formRef}>
+              <ExpenseForm
+                categories={categories}
+                expense={editing}
+                onSubmit={handleSubmit}
+                onCancel={() => setEditing(null)}
+                amountRef={amountRef}
+              />
+            </div>
           </div>
-        </div>
-      </main>
+        </main>
+      </div>
 
       <div className={`toast${notice ? ' is-visible' : ''}`} role="status" aria-live="polite">
         {notice}
       </div>
-    </>
+    </div>
   );
 }

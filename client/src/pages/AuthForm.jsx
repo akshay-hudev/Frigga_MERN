@@ -25,7 +25,7 @@ const COPY = {
 };
 
 /** Shared layout and submit logic for the login and register pages. */
-export default function AuthForm({ mode, fields, validate, onSubmit }) {
+export default function AuthForm({ mode, fields, validate, onSubmit, demo }) {
   const copy = COPY[mode];
   const [values, setValues] = useState(Object.fromEntries(fields.map((f) => [f.name, ''])));
   const [errors, setErrors] = useState({});
@@ -91,6 +91,18 @@ export default function AuthForm({ mode, fields, validate, onSubmit }) {
           <button type="submit" className="btn btn-primary btn-block" disabled={submitting}>
             {submitting ? copy.busy : copy.submit}
           </button>
+          {demo && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-block"
+              onClick={() => {
+                setValues((v) => ({ ...v, ...demo }));
+                setErrors({});
+              }}
+            >
+              Fill in the demo account
+            </button>
+          )}
           <p className="auth-switch">
             {copy.switchText} <Link to={copy.switchLink.to}>{copy.switchLink.label}</Link>
           </p>

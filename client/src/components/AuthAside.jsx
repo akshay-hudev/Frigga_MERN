@@ -1,9 +1,16 @@
 import Brand from './Brand.jsx';
-import { todayInput } from '../utils/format.js';
+import { todayInput, formatRounded } from '../utils/format.js';
 import { budgetPace, describeMonth } from '../utils/pace.js';
 
 // A worked example on the sign-in pages, dated to the real current month.
 const SAMPLE = { budget: 25000, total: 20468.5, count: 10 };
+const BARS = [30, 52, 18, 64, 40, 88, 26, 47, 70, 35, 58, 22, 80, 44];
+const CATS = [
+  ['Housing', 44],
+  ['Food', 19],
+  ['Shopping', 15],
+  ['Other', 22],
+];
 
 export default function AuthAside() {
   const today = todayInput();
@@ -13,15 +20,46 @@ export default function AuthAside() {
 
   return (
     <aside className="auth-aside">
-      <Brand inverse />
+      <Brand />
       <div className="auth-pitch">
         <p className="auth-display">Know what&rsquo;s left before the month runs out.</p>
-        <figure className="sample-card">
-          <p className="sample-headline">{headline}</p>
-          <div className="sample-track" aria-hidden="true">
+        <p className="auth-lede">Log what you spend in seconds. SpendWise keeps a running total against your budget and shows where the money went.</p>
+
+        <figure className="preview" aria-hidden="true">
+          <div className="preview-top">
+            <span className="preview-label">This month</span>
+            <span className="preview-chip">{pace.usedPct}% used</span>
+          </div>
+          <p className="preview-headline">{headline}</p>
+          <div className="preview-track">
             <span style={{ width: `${Math.min(pace.usedPct, 100)}%` }} />
           </div>
-          <figcaption>Log what you spend; SpendWise keeps the month&rsquo;s running total against your budget.</figcaption>
+          <div className="preview-bars">
+            {BARS.map((h, i) => (
+              <span key={i} style={{ height: `${h}%` }} />
+            ))}
+          </div>
+          <div className="preview-cats">
+            {CATS.map(([c, pct]) => (
+              <span key={c} style={{ '--cat': `var(--cat-${c.toLowerCase()})` }}>
+                <i /> {c} {pct}%
+              </span>
+            ))}
+          </div>
+          <div className="preview-stats">
+            <span>
+              <small>Spent</small>
+              {formatRounded(SAMPLE.total)}
+            </span>
+            <span>
+              <small>Budget</small>
+              {formatRounded(SAMPLE.budget)}
+            </span>
+            <span>
+              <small>Per day</small>
+              {pace.perDay ? formatRounded(pace.perDay) : '—'}
+            </span>
+          </div>
         </figure>
       </div>
       <p className="auth-foot">Your expenses are private to your account.</p>

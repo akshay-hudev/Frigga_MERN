@@ -21,8 +21,8 @@ export function validateLogin({ email, password }) {
 
 export function validateExpense({ title, amount, category, date }, today = new Date()) {
   const errors = {};
-  if (!title || !title.trim()) errors.title = 'Title is required';
-  else if (title.trim().length > 100) errors.title = 'Title must be at most 100 characters';
+  if (!title || !title.trim()) errors.title = 'Enter what it was for';
+  else if (title.trim().length > 100) errors.title = 'Keep it under 100 characters';
 
   const n = Number(amount);
   if (amount === '' || amount === undefined || Number.isNaN(n)) errors.amount = 'Amount must be a number';

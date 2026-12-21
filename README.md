@@ -10,7 +10,7 @@ SpendWise helps people see where their money goes each month. You log expenses, 
 | **API health** | https://spendwise-api-bzoq.onrender.com/api/health |
 | **UI design (Figma)** | https://www.figma.com/design/nAM6QMt4BnfoJN2693n5lf |
 
-> **About the live demo:** it runs on free plans. The API sleeps after 15 idle minutes, so the first request can take up to a minute (the app shows a "server is waking up" message and pings the API on load). No hosted database is attached, so the demo API runs with `IN_MEMORY_DB=true`: a real MongoDB server embedded in the process, seeded with the demo account, that **resets whenever the instance restarts**. Setting `MONGODB_URI` (for example a free MongoDB Atlas cluster) switches it to persistent storage with no code change.
+> **About the live demo:** it runs on free plans, with data stored in **MongoDB Atlas** (free M0 cluster). The API sleeps after 15 idle minutes, so the first request can take up to a minute; the app shows a "server is waking up" message and pings the API on load.
 
 ![Dashboard](docs/screenshots/dashboard.png)
 
@@ -185,8 +185,8 @@ Open **http://localhost:5173**. In development, Vite forwards `/api` requests to
 | Part | Host | Notes |
 | --- | --- | --- |
 | Frontend | **Vercel** (`client/`) | Vite build. `client/vercel.json` forwards `/api/*` to the Render API, so the browser only talks to one origin, and sends every other path to `index.html` for client-side routing. |
-| API | **Render** free web service (`server/`) | Build `npm ci --omit=dev`, start `npm start`, health check `/api/health`. Env: `NODE_ENV=production`, `JWT_SECRET`, `CLIENT_ORIGIN`, and currently `IN_MEMORY_DB=true`. |
-| Database | Embedded MongoDB for the demo; **MongoDB Atlas** (free M0) for persistence | Add the Atlas connection string as `MONGODB_URI` on Render and it is used automatically. |
+| API | **Render** free web service (`server/`) | Build `npm ci --omit=dev`, start `npm start`, health check `/api/health`. Env: `NODE_ENV=production`, `MONGODB_URI`, `JWT_SECRET`, `CLIENT_ORIGIN`. |
+| Database | **MongoDB Atlas** (free M0 cluster) | Connection string in Render's `MONGODB_URI`. Without it, `IN_MEMORY_DB=true` runs a throwaway embedded MongoDB instead (used before Atlas was attached). |
 
 Both hosts redeploy automatically on every push to `main`. Everything runs on free plans.
 
@@ -246,7 +246,6 @@ npm --prefix client test # 37 UI tests
 ---
 
 ## Known limitations
-- **The live demo's data resets** when the free Render instance restarts (see above). Persistence needs `MONGODB_URI`.
 - **Cold starts:** the first request after 15 idle minutes can take up to a minute.
 - **One budget for every month**; changing it also changes how past months are judged.
 - **The ledger shows at most 100 expenses per month** (the API's page-size cap).
@@ -278,7 +277,7 @@ The [Code0 (CodeZero) VS Code extension](https://marketplace.visualstudio.com/it
 - **Task:** the Render API had no hosted database and exited at startup. Add an opt-in `IN_MEMORY_DB=true` mode that starts an embedded MongoDB, seeds the demo account and fits a 512 MB instance, while `MONGODB_URI` always wins and a missing configuration fails fast.
 - **How Code0 helped:** it treated this as planned work and wrote a plan first (approach, risks such as the ~100 MB mongod download during the build and memory headroom, and the exact commands it would need), which was approved before any edit. It then added `startInMemory()` / `startFromEnv()` to `server.js` with a lazy import of `mongodb-memory-server` and the smallest WiredTiger cache, reused that path from `dev-memory.js`, moved the package to `dependencies` (Render installs with `--omit=dev`), documented the flag and added a fail-fast test. It booted the server with the flag and got `{"status":"ok","db":"connected"}`.
 - **Verified independently:** reviewed the diff, ran the suite (40/40), booted the server on another port and logged in as the demo user, confirmed the server refuses to start with neither variable set, then set `IN_MEMORY_DB=true` on Render and checked `/api/health` and a demo login through the Vercel URL.
-- **Outcome:** commit `feat(server): opt-in in-memory demo database for hosts without MongoDB`; the live demo works on free plans.
+- **Outcome:** commit `feat(server): opt-in in-memory demo database for hosts without MongoDB`; the live demo ran on it until a MongoDB Atlas cluster was attached as `MONGODB_URI`, which now takes precedence automatically.
 
 ### 4. Cold-start errors in the browser (debugging the client)
 - **Task:** first asked Code0 what a user sees today when the sleeping Render instance makes the Vercel proxy fail or return 502/503/504, then asked for a small fix: one clear message and a warm-up request on page load, with tests.

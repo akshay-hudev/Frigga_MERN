@@ -1,11 +1,17 @@
 import { Link } from 'react-router-dom';
+import AppHeader from '../components/AppHeader.jsx';
 
 export default function NotFound() {
   return (
-    <div className="center card">
-      <h1>Page not found</h1>
-      <p className="muted">The page you are looking for does not exist.</p>
-      <Link to="/">Go to dashboard</Link>
-    </div>
+    <>
+      <AppHeader />
+      <main className="page not-found">
+        <h1 className="hero-title">This page doesn&rsquo;t exist.</h1>
+        <p className="hero-detail">The link may be old or mistyped.</p>
+        <Link className="btn btn-primary" to="/">
+          Go to your dashboard
+        </Link>
+      </main>
+    </>
   );
 }

@@ -5,7 +5,7 @@ export default function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
   const location = useLocation();
 
-  if (loading) return <p className="center muted">Loading…</p>;
+  if (loading) return <p className="page-loading">Loading…</p>;
   if (!user) return <Navigate to="/login" replace state={{ from: location }} />;
   return children;
 }

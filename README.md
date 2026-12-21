@@ -4,6 +4,10 @@ SpendWise helps people see where their money goes each month. You log expenses, 
 
 **The problem it solves:** many people track spending in notes apps or spreadsheets. Those can't easily answer "how much have I spent on food this month?" or "am I over budget?". SpendWise answers both at a glance, and every user's data stays private to their own account.
 
+**Live demo:** https://frigga-mern.vercel.app  ·  **API:** https://spendwise-api-bzoq.onrender.com/api/health
+
+> The API runs on Render's free plan, which sleeps when idle, so the first request after a while can take up to ~50 seconds.
+
 ![Dashboard](docs/screenshots/dashboard.png)
 
 ---
@@ -159,6 +163,18 @@ Open **http://localhost:5173**, create an account, and start adding expenses. In
 
 ---
 
+## Deployment
+
+| Part | Host | Notes |
+| --- | --- | --- |
+| Frontend | **Vercel** (`client/`) | Vite build. `client/vercel.json` forwards `/api/*` to the Render API, so the browser only ever talks to one origin, and sends every other path to `index.html` for client-side routing. |
+| API | **Render** web service (`server/`) | Build `npm ci --omit=dev`, start `npm start`, health check `/api/health`. Env: `NODE_ENV=production`, `MONGODB_URI`, `JWT_SECRET`, `CLIENT_ORIGIN`. |
+| Database | **MongoDB Atlas** (free M0 cluster) | Connection string goes in Render's `MONGODB_URI`. |
+
+Both hosts redeploy automatically on every push to `main`.
+
+---
+
 ## Screenshots
 
 | Login | Register validation |
@@ -206,7 +222,7 @@ npm --prefix client test # 9 UI tests
 - **No password reset or email verification.**
 - **The rate limiter keeps its counts in memory**, so they aren't shared across several server instances. Multiple instances would need a Redis store.
 - **No CSV import or export, no recurring expenses, and no charts beyond the category bars.**
-- Not deployed. It runs locally (see setup above).
+- On Render's free plan the API goes to sleep when idle, so the first request after a while is slow.
 
 ---
 

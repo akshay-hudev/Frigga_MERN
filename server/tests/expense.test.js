@@ -94,6 +94,96 @@ describe('data isolation between users', () => {
   });
 });
 
+describe('PATCH /api/expenses/:id', () => {
+  let token;
+  let expense;
+  beforeEach(async () => {
+    token = await registerUser();
+    expense = (await request(app).post('/api/expenses').set(auth(token)).send(sample)).body;
+  });
+
+  const userId = async (t) => (await request(app).get('/api/auth/me').set(auth(t))).body.user.id;
+  const patch = (body, id = expense.id) => request(app).patch(`/api/expenses/${id}`).set(auth(token)).send(body);
+  const fieldsOf = (res) => res.body.error.details.map((d) => d.field);
+
+  it('user and _id in the body are ignored', async () => {
+    const other = await registerUser('other@example.com');
+    const ownerId = await userId(token);
+    const otherId = await userId(other);
+
+    const res = await patch({ title: 'Renamed', user: otherId, _id: '64b7f0c2a1b2c3d4e5f60718' });
+    expect(res.status).toBe(200);
+    expect(res.body.id).toBe(expense.id);
+    expect(res.body.title).toBe('Renamed');
+
+    const doc = await Expense.findById(expense.id);
+    expect(doc.user.toString()).toBe(ownerId);
+    expect(await Expense.countDocuments()).toBe(1);
+
+    expect((await request(app).get(`/api/expenses/${expense.id}`).set(auth(token))).status).toBe(200);
+    expect((await request(app).get(`/api/expenses/${expense.id}`).set(auth(other))).status).toBe(404);
+  });
+
+  it.each([
+    ['date', { date: null }],
+    ['date', { date: 0 }],
+    ['amount', { amount: true }],
+    ['amount', { amount: [5] }],
+    ['amount', { amount: null }],
+  ])('rejects a non-coercible %s: %j', async (field, body) => {
+    const res = await patch(body);
+    expect(res.status).toBe(400);
+    expect(fieldsOf(res)).toContain(field);
+
+    const doc = await Expense.findById(expense.id);
+    expect(doc.amount).toBe(450.5);
+    expect(doc.date.toISOString()).toBe('2026-12-05T00:00:00.000Z');
+  });
+
+  it('accepts a numeric string amount and a date-only string', async () => {
+    const res = await patch({ amount: '612.40', date: '2026-12-01' });
+    expect(res.status).toBe(200);
+    expect(res.body.amount).toBe(612.4);
+
+    const doc = await Expense.findById(expense.id);
+    expect(doc.amount).toBe(612.4);
+    expect(doc.date.toISOString()).toBe('2026-12-01T00:00:00.000Z');
+  });
+
+  it.each([
+    ['title', { title: '   ' }],
+    ['amount', { amount: -3 }],
+    ['category', { category: 'Crypto' }],
+    ['note', { note: 'x'.repeat(501) }],
+  ])('validates %s on update', async (field, body) => {
+    const res = await patch(body);
+    expect(res.status).toBe(400);
+    expect(fieldsOf(res)).toContain(field);
+  });
+
+  it('rejects a future date', async () => {
+    const res = await patch({ date: '2999-01-01' });
+    expect(res.status).toBe(400);
+    expect(res.body.error.details).toContainEqual({ field: 'date', message: 'Date cannot be in the future' });
+  });
+
+  it('rejects a date before 2000', async () => {
+    const res = await patch({ date: '1999-12-31' });
+    expect(res.status).toBe(400);
+    expect(res.body.error.details).toContainEqual({ field: 'date', message: 'Date cannot be before 2000-01-01' });
+  });
+
+  it('returns 400 for a malformed id and 404 for a missing one', async () => {
+    const bad = await patch({ title: 'Renamed' }, '123');
+    expect(bad.status).toBe(400);
+    expect(bad.body.error.details).toContainEqual({ field: 'id', message: 'Invalid expense id' });
+
+    const missing = await patch({ title: 'Renamed' }, '64b7f0c2a1b2c3d4e5f60718');
+    expect(missing.status).toBe(404);
+    expect((await Expense.findById(expense.id)).title).toBe('Groceries');
+  });
+});
+
 describe('listing, filtering and summary', () => {
   let token;
   beforeEach(async () => {

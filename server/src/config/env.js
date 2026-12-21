@@ -18,5 +18,6 @@ export const env = {
   // A fallback secret is only acceptable outside production.
   jwtSecret: nodeEnv === 'production' ? required('JWT_SECRET') : required('JWT_SECRET', 'dev-only-insecure-secret'),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '1d',
-  clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+  // Comma-separated list, e.g. "https://app.vercel.app,http://localhost:5173".
+  clientOrigins: (process.env.CLIENT_ORIGIN || 'http://localhost:5173').split(',').map((o) => o.trim()).filter(Boolean),
 };

@@ -1,28 +1,59 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import AppHeader from '../components/AppHeader.jsx';
+import MonthSwitcher from '../components/MonthSwitcher.jsx';
+import BudgetHeadline from '../components/BudgetHeadline.jsx';
 import ExpenseForm from '../components/ExpenseForm.jsx';
-import ExpenseList from '../components/ExpenseList.jsx';
-import Filters from '../components/Filters.jsx';
-import SummaryPanel from '../components/SummaryPanel.jsx';
+import ExpenseLedger from '../components/ExpenseLedger.jsx';
+import CategoryBreakdown from '../components/CategoryBreakdown.jsx';
 import Alert from '../components/Alert.jsx';
 import { useDebounce } from '../utils/useDebounce.js';
-import { currentMonth } from '../utils/format.js';
+import { monthLabel, todayInput } from '../utils/format.js';
 
-const emptyFilters = { search: '', category: '', from: '', to: '' };
+const PAGE_SIZE = 20;
+const MAX_ITEMS = 100; // the API's largest page
+const emptyFilters = { search: '', category: '' };
+
+/**
+ * Runs `load` and hands its result to `apply`, ignoring results that arrive after a
+ * newer call has started (fast typing or month switching can reorder responses).
+ */
+function useLatest() {
+  const latest = useRef(0);
+  return useCallback(async (load, apply, onError) => {
+    const id = ++latest.current;
+    try {
+      const result = await load();
+      if (id === latest.current) apply(result);
+    } catch (err) {
+      if (id === latest.current) onError(err);
+    }
+    return id === latest.current;
+  }, []);
+}
 
 export default function Dashboard() {
   const { setUser } = useAuth();
+  const today = todayInput();
+  const thisMonth = today.slice(0, 7);
+
+  const [month, setMonth] = useState(thisMonth);
   const [categories, setCategories] = useState([]);
   const [filters, setFilters] = useState(emptyFilters);
-  const [page, setPage] = useState(1);
+  const [shown, setShown] = useState(PAGE_SIZE);
   const [list, setList] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [month, setMonth] = useState(currentMonth);
   const [summary, setSummary] = useState(null);
   const [editing, setEditing] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+
+  const formRef = useRef(null);
+  const amountRef = useRef(null);
+  const noticeTimer = useRef(null);
+  const latestList = useLatest();
+  const latestSummary = useLatest();
 
   // Avoid one request per keystroke while typing in the search box.
   const debouncedSearch = useDebounce(filters.search, 300);
@@ -33,25 +64,15 @@ export default function Dashboard() {
 
   const loadList = useCallback(async () => {
     setLoading(true);
-    try {
-      setList(await api.listExpenses({ ...filters, search: debouncedSearch, page, limit: 10 }));
-      setError('');
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-    // filters.search is intentionally replaced by its debounced value.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters.category, filters.from, filters.to, debouncedSearch, page]);
+    const query = { month, category: filters.category, search: debouncedSearch, page: 1, limit: shown };
+    const isLatest = await latestList(() => api.listExpenses(query), setList, (err) => setError(err.message));
+    if (isLatest) setLoading(false);
+  }, [month, filters.category, debouncedSearch, shown, latestList]);
 
-  const loadSummary = useCallback(async () => {
-    try {
-      setSummary(await api.summary(month));
-    } catch (err) {
-      setError(err.message);
-    }
-  }, [month]);
+  const loadSummary = useCallback(
+    () => latestSummary(() => api.summary(month), setSummary, (err) => setError(err.message)),
+    [month, latestSummary]
+  );
 
   useEffect(() => {
     loadList();
@@ -61,26 +82,46 @@ export default function Dashboard() {
     loadSummary();
   }, [loadSummary]);
 
+  useEffect(() => () => clearTimeout(noticeTimer.current), []);
+
+  // Bring the form into view when an expense is picked for editing.
+  useEffect(() => {
+    if (!editing) return;
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    formRef.current?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
+    amountRef.current?.focus({ preventScroll: true });
+  }, [editing]);
+
   const refresh = () => Promise.all([loadList(), loadSummary()]);
 
-  const flash = (msg) => {
-    setNotice(msg);
-    setTimeout(() => setNotice(''), 3000);
+  const flash = (message) => {
+    clearTimeout(noticeTimer.current);
+    setNotice(message);
+    noticeTimer.current = setTimeout(() => setNotice(''), 3000);
   };
 
-  const handleFilters = (next) => {
+  const changeMonth = (next) => {
+    setMonth(next);
+    setShown(PAGE_SIZE);
+    setSummary(null);
+    setList(null);
+  };
+
+  const changeFilters = (next) => {
     setFilters(next);
-    setPage(1);
+    setShown(PAGE_SIZE);
   };
 
   const handleSubmit = async (values) => {
+    const savedMonth = values.date.slice(0, 7);
+    const where = savedMonth === month ? '' : ` to ${monthLabel(savedMonth)}`;
     if (editing) {
       await api.updateExpense(editing.id, values);
       setEditing(null);
-      flash('Expense updated');
+      flash(`Expense updated${where ? ` and moved${where}` : ''}`);
     } else {
       await api.createExpense(values);
-      flash('Expense added');
+      flash(`Expense added${where}`);
     }
     await refresh();
   };
@@ -90,10 +131,7 @@ export default function Dashboard() {
     try {
       await api.deleteExpense(expense.id);
       if (editing?.id === expense.id) setEditing(null);
-      // Step back a page if this removed the last item on the current page.
-      if (list.items.length === 1 && page > 1) setPage(page - 1);
-      else await loadList();
-      await loadSummary();
+      await refresh();
       flash('Expense deleted');
     } catch (err) {
       setError(err.message);
@@ -104,35 +142,57 @@ export default function Dashboard() {
     const { user } = await api.updateBudget(amount);
     setUser(user);
     await loadSummary();
-    flash('Budget saved');
+    flash(amount ? 'Budget saved' : 'Budget turned off');
   };
 
   return (
-    <div className="dashboard">
-      <Alert onClose={() => setError('')}>{error}</Alert>
-      <Alert type="success">{notice}</Alert>
+    <>
+      <AppHeader>
+        <MonthSwitcher month={month} latest={thisMonth} onChange={changeMonth} />
+      </AppHeader>
 
-      <div className="grid">
-        <aside className="stack">
-          <SummaryPanel summary={summary} month={month} onMonthChange={setMonth} onBudgetSave={handleBudgetSave} />
-          <ExpenseForm categories={categories} expense={editing} onSubmit={handleSubmit} onCancel={() => setEditing(null)} />
-        </aside>
+      <main className="page">
+        <Alert onClose={() => setError('')}>{error}</Alert>
 
-        <section className="card">
-          <h2>Expenses</h2>
-          <Filters categories={categories} filters={filters} onChange={handleFilters} onReset={() => handleFilters(emptyFilters)} />
-          <ExpenseList
-            data={list}
-            loading={loading}
-            onEdit={(e) => {
-              setEditing(e);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            onDelete={handleDelete}
-            onPage={setPage}
-          />
-        </section>
+        <BudgetHeadline key={month} summary={summary} month={month} today={today} onBudgetSave={handleBudgetSave} />
+
+        <div className="dashboard-grid">
+          <div className="area-form" ref={formRef}>
+            <ExpenseForm
+              categories={categories}
+              expense={editing}
+              onSubmit={handleSubmit}
+              onCancel={() => setEditing(null)}
+              amountRef={amountRef}
+            />
+          </div>
+
+          <div className="area-ledger">
+            <ExpenseLedger
+              data={list}
+              loading={loading}
+              month={month}
+              categories={categories}
+              filters={filters}
+              onFiltersChange={changeFilters}
+              onEdit={setEditing}
+              onDelete={handleDelete}
+              onShowMore={() => setShown((n) => Math.min(n + PAGE_SIZE, MAX_ITEMS))}
+              pageSize={PAGE_SIZE}
+              maxItems={MAX_ITEMS}
+              editingId={editing?.id}
+            />
+          </div>
+
+          <div className="area-breakdown">
+            <CategoryBreakdown summary={summary} month={month} />
+          </div>
+        </div>
+      </main>
+
+      <div className={`toast${notice ? ' is-visible' : ''}`} role="status" aria-live="polite">
+        {notice}
       </div>
-    </div>
+    </>
   );
 }

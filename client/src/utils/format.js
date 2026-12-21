@@ -13,9 +13,6 @@ export const formatAmount = (n) => {
 /** ₹412 — a rounded figure for estimates such as "about ₹412 a day". */
 export const formatRounded = (n) => wholeCurrency.format(Math.round(n || 0));
 
-export const formatDate = (value) =>
-  new Date(value).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
-
 /** YYYY-MM-DD for <input type="date">, in UTC to match how dates are stored. */
 export const toDateInput = (value) => new Date(value).toISOString().slice(0, 10);
 

@@ -1,4 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Plus } from 'lucide-react';
+import { toast } from 'sonner';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import Sidebar from '../components/Sidebar.jsx';
@@ -11,7 +24,7 @@ import ExpenseLedger from '../components/ExpenseLedger.jsx';
 import CategoryBreakdown from '../components/CategoryBreakdown.jsx';
 import Alert from '../components/Alert.jsx';
 import { useDebounce } from '../utils/useDebounce.js';
-import { monthLabel, todayInput } from '../utils/format.js';
+import { formatAmount, monthLabel, todayInput } from '../utils/format.js';
 
 const PAGE_SIZE = 20;
 const greeting = () => {
@@ -53,11 +66,10 @@ export default function Dashboard() {
   const [summary, setSummary] = useState(null);
   const [editing, setEditing] = useState(null);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [toDelete, setToDelete] = useState(null);
 
   const formRef = useRef(null);
   const amountRef = useRef(null);
-  const noticeTimer = useRef(null);
   const latestList = useLatest();
   const latestSummary = useLatest();
 
@@ -93,8 +105,6 @@ export default function Dashboard() {
     loadSummary();
   }, [loadSummary]);
 
-  useEffect(() => () => clearTimeout(noticeTimer.current), []);
-
   // Bring the form into view when an expense is picked for editing.
   useEffect(() => {
     if (!editing) return;
@@ -105,11 +115,7 @@ export default function Dashboard() {
 
   const refresh = () => Promise.all([loadList(), loadSummary()]);
 
-  const flash = (message) => {
-    clearTimeout(noticeTimer.current);
-    setNotice(message);
-    noticeTimer.current = setTimeout(() => setNotice(''), 3000);
-  };
+  const flash = (message) => toast.success(message);
 
   const changeMonth = (next) => {
     setMonth(next);
@@ -137,8 +143,10 @@ export default function Dashboard() {
     await refresh();
   };
 
-  const handleDelete = async (expense) => {
-    if (!window.confirm(`Delete "${expense.title}"? This cannot be undone.`)) return;
+  // Deleting asks first, in a dialog; confirmDelete runs when the user agrees.
+  const confirmDelete = async () => {
+    const expense = toDelete;
+    setToDelete(null);
     try {
       await api.deleteExpense(expense.id);
       if (editing?.id === expense.id) setEditing(null);
@@ -162,36 +170,40 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="shell">
+    <div className="flex min-h-screen flex-col lg:flex-row">
       <Sidebar />
-      <div className="shell-main">
-        <header className="topbar">
-          <div>
-            <p className="topbar-greeting">{greeting()}, {user?.name?.split(' ')[0]}</p>
-            <p className="topbar-sub">Here is how {monthLabel(month)} is going.</p>
-          </div>
-          <div className="topbar-actions">
-            <MonthSwitcher month={month} latest={thisMonth} onChange={changeMonth} />
-            <button type="button" className="btn btn-primary" onClick={focusForm}>
-              + New expense
-            </button>
-          </div>
-        </header>
+      <div className="min-w-0 flex-1">
+        <main className="mx-auto grid max-w-[1400px] grid-cols-1 gap-5 px-4 pt-6 pb-12 sm:px-6 lg:gap-6 lg:px-8 lg:pt-7">
+          <header className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="font-display text-xl font-bold tracking-tight sm:text-2xl">
+                {greeting()}, {user?.name?.split(' ')[0]}
+              </p>
+              <p className="text-sm text-muted-foreground">Here is how {monthLabel(month)} is going.</p>
+            </div>
+            <div className="flex w-full items-center justify-between gap-3 sm:w-auto">
+              <MonthSwitcher month={month} latest={thisMonth} onChange={changeMonth} />
+              <Button variant="brand" size="lg" onClick={focusForm}>
+                <Plus /> New expense
+              </Button>
+            </div>
+          </header>
 
-        <main className="page">
           <Alert onClose={() => setError('')}>{error}</Alert>
 
-          <section id="overview" className="overview">
+          <section
+            id="overview"
+            aria-labelledby="hero-title"
+            className="glow-card grid grid-cols-1 gap-8 rounded-2xl border border-primary/30 p-5 sm:p-7 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] xl:p-8"
+          >
             <BudgetHeadline key={month} summary={summary} month={month} today={today} onBudgetSave={handleBudgetSave} />
-            <CategoryBreakdown summary={summary} month={month} />
+            <SpendingChart summary={summary} month={month} today={today} />
           </section>
 
           <StatCards summary={summary} month={month} today={today} />
 
-          <SpendingChart summary={summary} month={month} today={today} />
-
-          <div className="dashboard-grid">
-            <div className="area-ledger" id="expenses">
+          <div className="grid grid-cols-1 items-start gap-5 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
+            <div id="expenses" className="order-2 min-w-0 xl:order-1">
               <ExpenseLedger
                 data={list}
                 loading={loading}
@@ -200,29 +212,45 @@ export default function Dashboard() {
                 filters={filters}
                 onFiltersChange={changeFilters}
                 onEdit={setEditing}
-                onDelete={handleDelete}
+                onDelete={setToDelete}
                 onShowMore={() => setShown((n) => Math.min(n + PAGE_SIZE, MAX_ITEMS))}
                 pageSize={PAGE_SIZE}
                 maxItems={MAX_ITEMS}
                 editingId={editing?.id}
               />
             </div>
-            <div className="area-form" id="add-expense" ref={formRef}>
-              <ExpenseForm
-                categories={categories}
-                expense={editing}
-                onSubmit={handleSubmit}
-                onCancel={() => setEditing(null)}
-                amountRef={amountRef}
-              />
+            <div className="order-1 grid min-w-0 grid-cols-1 gap-5 lg:gap-6 xl:sticky xl:top-6 xl:order-2">
+              <div id="add-expense" ref={formRef}>
+                <ExpenseForm
+                  categories={categories}
+                  expense={editing}
+                  onSubmit={handleSubmit}
+                  onCancel={() => setEditing(null)}
+                  amountRef={amountRef}
+                />
+              </div>
+              <CategoryBreakdown summary={summary} month={month} />
             </div>
           </div>
         </main>
       </div>
 
-      <div className={`toast${notice ? ' is-visible' : ''}`} role="status" aria-live="polite">
-        {notice}
-      </div>
+      <AlertDialog open={Boolean(toDelete)} onOpenChange={(open) => !open && setToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this expense?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {toDelete && `"${toDelete.title}" (${formatAmount(toDelete.amount)}) will be removed. This cannot be undone.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDelete} variant="destructive">
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

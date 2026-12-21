@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { cn } from 'cn';
 
 /** Inline form for the monthly budget. 0 turns the budget off. */
 export default function BudgetEditor({ initial, onSave, onCancel }) {
@@ -23,13 +26,21 @@ export default function BudgetEditor({ initial, onSave, onCancel }) {
   };
 
   return (
-    <form className="budget-editor" onSubmit={submit} noValidate>
-      <label htmlFor="budget">Monthly budget</label>
-      <div className="budget-editor-row">
-        <span className={`money-input${error ? ' has-error' : ''}`}>
+    <form className="grid gap-2" onSubmit={submit} noValidate>
+      <Label htmlFor="budget" className="text-[13px] font-semibold text-muted-foreground">
+        Monthly budget
+      </Label>
+      <div className="flex flex-wrap gap-2">
+        <span
+          className={cn(
+            'flex h-10 items-center gap-2 rounded-lg border bg-background/60 px-3 text-muted-foreground focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/40',
+            error && 'border-destructive'
+          )}
+        >
           <span aria-hidden="true">₹</span>
           <input
             id="budget"
+            className="figure w-36 bg-transparent font-semibold text-foreground outline-none"
             type="number"
             inputMode="decimal"
             min="0"
@@ -44,21 +55,21 @@ export default function BudgetEditor({ initial, onSave, onCancel }) {
             autoFocus
           />
         </span>
-        <button type="submit" className="btn btn-primary" disabled={saving}>
+        <Button type="submit" variant="brand" size="lg" disabled={saving}>
           {saving ? 'Saving…' : 'Save budget'}
-        </button>
-        <button type="button" className="btn btn-secondary" onClick={onCancel}>
+        </Button>
+        <Button type="button" variant="outline" size="lg" onClick={onCancel}>
           Cancel
-        </button>
+        </Button>
       </div>
       {error ? (
-        <small className="field-error-text" id="budget-error" role="alert">
+        <p className="text-[13px] text-destructive" id="budget-error" role="alert">
           {error}
-        </small>
+        </p>
       ) : (
-        <small className="field-hint" id="budget-hint">
+        <p className="text-[13px] text-faint" id="budget-hint">
           Set it to 0 to turn the budget off.
-        </small>
+        </p>
       )}
     </form>
   );

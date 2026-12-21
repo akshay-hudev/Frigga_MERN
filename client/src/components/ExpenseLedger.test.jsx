@@ -54,11 +54,17 @@ describe('<ExpenseLedger />', () => {
     expect(onDelete).toHaveBeenCalledWith(items[1]);
   });
 
+  it('describes the list it is showing while results for new filters load', () => {
+    render(<ExpenseLedger {...props} loading filters={{ search: '', category: 'Food' }} data={{ items, total: 3, filtered: false }} />);
+    expect(screen.getByText('3 in December')).toBeInTheDocument();
+    expect(screen.queryByText(/matching/)).not.toBeInTheDocument();
+  });
+
   it('explains an empty month and an empty search differently', () => {
     const { rerender } = render(<ExpenseLedger {...props} data={{ items: [], total: 0 }} />);
     expect(screen.getByText('Nothing logged in December yet.')).toBeInTheDocument();
 
-    rerender(<ExpenseLedger {...props} filters={{ search: 'taxi', category: '' }} data={{ items: [], total: 0 }} />);
+    rerender(<ExpenseLedger {...props} filters={{ search: 'taxi', category: '' }} data={{ items: [], total: 0, filtered: true }} />);
     expect(screen.getByText('No expenses in December match these filters.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument();
   });

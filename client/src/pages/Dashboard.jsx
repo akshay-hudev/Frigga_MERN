@@ -65,7 +65,12 @@ export default function Dashboard() {
   const loadList = useCallback(async () => {
     setLoading(true);
     const query = { month, category: filters.category, search: debouncedSearch, page: 1, limit: shown };
-    const isLatest = await latestList(() => api.listExpenses(query), setList, (err) => setError(err.message));
+    const filtered = Boolean(query.category || query.search);
+    const isLatest = await latestList(
+      () => api.listExpenses(query),
+      (result) => setList({ ...result, filtered }),
+      (err) => setError(err.message)
+    );
     if (isLatest) setLoading(false);
   }, [month, filters.category, debouncedSearch, shown, latestList]);
 

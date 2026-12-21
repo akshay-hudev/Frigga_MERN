@@ -22,6 +22,7 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 /**
  * The month's expenses grouped by day, newest first. Shows `data.items` and offers
  * to load older ones until `maxItems`; beyond that the user narrows the list instead.
+ * `data.filtered` says whether those items were loaded with a search or category.
  */
 export default function ExpenseLedger({
   data,
@@ -38,7 +39,8 @@ export default function ExpenseLedger({
   editingId,
 }) {
   const name = monthName(month);
-  const filtered = Boolean(filters.search || filters.category);
+  // Describe the list on screen, which may still be the one from before a filter changed.
+  const filtered = Boolean(data?.filtered);
   const items = data?.items ?? [];
   const total = data?.total ?? 0;
   const hidden = total - items.length;

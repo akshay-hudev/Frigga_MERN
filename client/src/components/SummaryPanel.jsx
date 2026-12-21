@@ -82,7 +82,7 @@ export default function SummaryPanel({ summary, month, onMonthChange, onBudgetSa
             <li key={c.category}>
               <span className="bar-label">{c.category}</span>
               <span className="bar-track">
-                <span className={`bar-fill tag-${c.category.toLowerCase()}`} style={{ width: `${(c.total / max) * 100}%` }} />
+                <span className="bar-fill" style={{ width: `${(c.total / max) * 100}%` }} />
               </span>
               <span className="num small">{formatCurrency(c.total)}</span>
             </li>

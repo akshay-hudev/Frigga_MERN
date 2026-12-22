@@ -22,18 +22,18 @@ SpendWise helps people see where their money goes each month. You log expenses, 
 | --- | --- |
 | **Accounts** | Sign up and log in (JWT). Passwords are hashed with bcrypt, and you stay logged in after a page refresh. |
 | **Month at a glance** | A headline sentence with what is left of the budget and the daily allowance for the remaining days, plus a pace meter: budget used (bar) against time gone (marker). It turns amber when spending runs ahead of the calendar and red when the budget is exceeded. Past months get their own summary ("November ended ₹12,625.75 under budget"). |
-| **Expenses** | Add, edit and delete expenses: title, amount, category, date and an optional note. Deleting asks for confirmation. |
+| **Expenses** | Add, edit and delete expenses: title, amount, category, date and an optional note. Deleting asks for confirmation in a dialog, and every change is confirmed with a toast. |
 | **Ledger** | Expenses grouped by day with day totals, newest first, 20 at a time with "Show more". |
 | **Find** | Search by title and filter by category; the label always describes the rows on screen ("2 matching in December"). |
 | **Months** | Step back through previous months; months in the future are not offered. |
-| **Where it went** | A donut chart of spending per category, with each category's share and total, largest first. |
-| **Daily spending** | A bar chart of each day's total for the month, with a dashed line at the budget-per-day and a readout of the hovered (or busiest) day. |
+| **Where it went** | A donut chart of spending per category with a tooltip per slice, plus each category's icon, share and total, largest first. Hovering a row highlights its slice. |
+| **Spending pace** | An area chart of the running total for the month against a dashed "even pace" line (budget spread evenly over the days), with today marked and a tooltip showing that day's spend, the total so far and where an even pace would be. |
 | **Stat cards** | Spent, left (or over budget), daily allowance and number of expenses for the month. |
 | **Budget** | Set or change the monthly budget inline. |
 | **Validation** | Forms are checked in the browser for instant feedback and checked again on the server. Server errors appear next to the field they belong to. |
 | **Error handling** | Every API error comes back as JSON in the same shape, with the right HTTP status (400, 401, 404, 409, 500). |
-| **Look and layout** | Dark theme with a sidebar for jumping between sections, and a sign-in page that previews the dashboard. A "Fill in the demo account" button on the login page. |
-| **Responsive** | Works from a 390 px phone screen up; the sidebar becomes a top bar on small screens. |
+| **Look and layout** | Dark theme built on shadcn/ui, with a colour and icon for every category, a sidebar for jumping between sections, an account menu, and a sign-in page that previews the dashboard. A "Fill in the demo account" button on the login page. |
+| **Responsive** | Works from a 390 px phone screen up; the sidebar becomes a top bar with a slide-out menu on small screens. |
 
 ### Main user workflows
 1. **Register → land on the dashboard.** Invalid input is rejected with a message under each field.
@@ -49,13 +49,13 @@ SpendWise helps people see where their money goes each month. You log expenses, 
 
 | Layer | Technology |
 | --- | --- |
-| Frontend | React 19, React Router 7, Vite 8, plain CSS with design tokens |
+| Frontend | React 19, React Router 7, Vite 8, Tailwind CSS v4, shadcn/ui (Radix primitives), Recharts, lucide icons, sonner toasts |
 | Backend | Node.js (≥ 20), Express 5 |
 | Database | MongoDB with Mongoose 9 |
 | Validation | Zod 4 (server); mirrored rules on the client |
 | Auth & security | JSON Web Tokens, bcryptjs, Helmet, CORS, express-rate-limit on auth routes |
 | Testing | Jest + Supertest + mongodb-memory-server (API); Vitest + React Testing Library (UI) |
-| Design | Figma (tokens, components and the two main screens) |
+| Design | Figma (tokens, components, the main screens and a capture of the final dashboard) |
 | Hosting | Vercel (frontend), Render (API) |
 
 ---
@@ -103,9 +103,11 @@ Any error thrown along the way ends up in **one central `errorHandler`**. It tur
 │       ├── api/client.js       fetch wrapper, token storage, ApiError, cold-start handling
 │       ├── context/            AuthContext (login, register, logout, session restore)
 │       ├── pages/              Login, Register, Dashboard, NotFound
-│       ├── components/         BudgetHeadline, PaceMeter, ExpenseLedger, ExpenseForm,
-│       │                       CategoryBreakdown, MonthSwitcher, BudgetEditor, …
-│       └── utils/              pace maths, month helpers, formatting, validation, useDebounce
+│       ├── components/         BudgetHeadline, SpendingChart, StatCards, ExpenseLedger,
+│       │                       ExpenseForm, CategoryBreakdown, Sidebar, …
+│       ├── components/ui/      shadcn/ui building blocks (button, card, dialog, sheet, chart, …)
+│       ├── lib/                category colours and icons, class-name helper
+│       └── utils/              pace maths, chart series, month helpers, formatting, validation
 └── docs/screenshots/
 ```
 
@@ -216,7 +218,7 @@ Both hosts redeploy automatically on every push to `main`. Everything runs on fr
 ```bash
 npm test                 # runs both suites
 npm --prefix server test # 40 API tests
-npm --prefix client test # 37 UI tests
+npm --prefix client test # 41 UI tests
 ```
 
 **API tests (Jest + Supertest, real in-memory MongoDB).** They check the HTTP responses *and* what was written to the database:
@@ -234,6 +236,7 @@ npm --prefix client test # 37 UI tests
 - `ExpenseForm`: blocks an empty submit, trims and converts values, clears after create, shows server field errors next to the right input, pre-fills in edit mode.
 - `ExpenseLedger`: day grouping, partial day totals, and labels that describe the rows on screen.
 - Budget pace maths (current, past and future months; on track / ahead / over).
+- Chart series: one point per day, the running total stops at today (and is absent for future months), past months run to the end, and there is no pace line without a budget.
 - API client: network failures and 502/503/504 give the "server is waking up" message; a 401 keeps the server's message.
 - Session restore: a 401 clears the saved token, a sleeping server does not.
 
